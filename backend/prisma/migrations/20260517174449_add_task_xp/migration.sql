@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Task" ADD COLUMN     "xp" INTEGER NOT NULL DEFAULT 100;

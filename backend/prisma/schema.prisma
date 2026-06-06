@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum SubmissionStatus {
+  PENDING
+  SUCCESS
+  RUNTIME_ERROR
+  WRONG_ANSWER
+  COMPILE_ERROR
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(STUDENT)
+  xp           Int      @default(0)
+  level        Int      @default(1)
+  avatar       String   @default("emoji:👾")
+  createdAt    DateTime @default(now())
+
+  tasks       Task[]       @relation("TaskAuthor")
+  submissions Submission[]
+}
+
+model Task {
+  id          String     @id @default(uuid())
+  title       String
+  description String
+  difficulty  Difficulty @default(EASY)
+  xp          Int        @default(100)
+  authorId    String
+  createdAt   DateTime   @default(now())
+
+  author      User         @relation("TaskAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  testCases   TestCase[]
+  submissions Submission[]
+  aiPatterns  AIPattern[]
+}
+
+model TestCase {
+  id             String  @id @default(uuid())
+  taskId         String
+  inputData      String
+  expectedOutput String
+  isHidden       Boolean @default(false)
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+model Submission {
+  id        String           @id @default(uuid())
+  studentId String
+  taskId    String
+  code      String
+  language  String           @default("python")
+  status    SubmissionStatus @default(PENDING)
+  astTree   Json?
+  createdAt DateTime         @default(now())
+
+  student       User           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  task          Task           @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  smartHintLogs SmartHintLog[]
+}
+
+// AI Pattern Storage for Self-Learning
+model AIPattern {
+  id              String @id @default(uuid())
+  problemCategory String // e.g., "Off-by-one loop error"
+  astSignature    Json // Unique AST signature/diff
+  hintTemplate    String // Template for smart hints
+  occurrenceCount Int    @default(1) // Learning weight
+  taskId          String?
+  
+  task            Task?  @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  smartHintLogs   SmartHintLog[]
+}
+
+// Tracking hint usage to learn if hints were helpful
+model SmartHintLog {
+  id           String   @id @default(uuid())
+  submissionId String
+  aiPatternId  String
+  isHelpful    Boolean? // Did the student solve the task after this hint?
+  timestamp    DateTime @default(now())
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  aiPattern  AIPattern  @relation(fields: [aiPatternId], references: [id], onDelete: Cascade)
+}
